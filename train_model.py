@@ -1,9 +1,9 @@
 import pandas as pd
 import matplotlib.pyplot as plt
-import numpy as np
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
 
 FILE = "weatherHistory_cleaned.csv"
 
@@ -33,6 +33,12 @@ def main():
     # Handle missing values
     data = data.fillna(data.mean(numeric_only=True))
 
+    # Remove abnormal pressure rows that can weaken a linear model
+    data = data[
+        (data["Pressure (millibars)"] > 950)
+        & (data["Pressure (millibars)"] < 1050)
+    ]
+
     # ==============================
     # 3. FEATURES & TARGET
     # ==============================
@@ -41,12 +47,15 @@ def main():
         "Wind Speed (km/h)",
         "Pressure (millibars)",
         "Visibility (km)",
-        "Wind Bearing (degrees)",
         "Month",
         "Hour",
     ]
 
     target = "Temperature (C)"
+
+    print("\nFeature Correlation with Temperature")
+    print("------------------------------------")
+    print(data[features + [target]].corr()[target].sort_values(ascending=False))
 
     X = data[features]
     y = data[target]
@@ -55,8 +64,13 @@ def main():
     # 4. TRAIN-TEST SPLIT
     # ==============================
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
+        X, y, test_size=0.1, random_state=42
     )
+
+    # Scale features so Linear Regression trains on comparable ranges
+    scaler = StandardScaler()
+    X_train = scaler.fit_transform(X_train)
+    X_test = scaler.transform(X_test)
 
     # ==============================
     # 5. MODEL (LINEAR REGRESSION)
@@ -104,7 +118,7 @@ def main():
     # ==============================
     print("\nExample Input:")
     print("Humidity: 0.7 | Wind Speed: 14 | Pressure: 1015")
-    print("Visibility: 10 | Wind Bearing: 200 | Month: 5 | Hour: 11")
+    print("Visibility: 10 | Month: 5 | Hour: 11")
 
     # ==============================
     # 10. USER INPUT
@@ -113,11 +127,11 @@ def main():
     ws = float(input("Wind Speed: "))
     p = float(input("Pressure: "))
     v = float(input("Visibility: "))
-    wb = float(input("Wind Bearing: "))
     m = int(input("Month: "))
     hr = int(input("Hour: "))
 
-    user = pd.DataFrame([[h, ws, p, v, wb, m, hr]], columns=features)
+    user = pd.DataFrame([[h, ws, p, v, m, hr]], columns=features)
+    user = scaler.transform(user)
 
     result = model.predict(user)
 
